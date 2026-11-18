@@ -1,0 +1,9 @@
+nwb-cache/
+results/
+*.npz
+*.csv
+*_log.txt
+output.txt
+*_output.txt
+__pycache__/
+.DS_Store
