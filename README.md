@@ -99,3 +99,5 @@ fewer than 10 confirmed-sleep or quiet-wake blocks, or more than 50% of windows 
 ## Prediction for held-out participants (written 2026-11-24, before running sub-04 / sub-08)
 Chimera-like share of windows (lock 0.5) lower in confirmed sleep than in quiet wake.
 "Incoherent" share: no prediction (direction varied across seen participants).
+- 2026-11-24: added sub-10 and sub-12 (the remaining participants with grids) as held-out participants,
+  after seeing sub-04/sub-08 results. Settings and prediction unchanged.

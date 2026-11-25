@@ -41,7 +41,7 @@ SPIKE_MIN_CHANNELS = 3
 # --- participants --------------------------------------------------------------
 DEVELOPMENT = ["sub-01"]                       # settings tuned here; reported separately
 SEEN_TEST = ["sub-02", "sub-03", "sub-05"]     # analyzed before freezing (settings unchanged since)
-HELD_OUT = ["sub-04", "sub-08"]                # analyzed only after freezing
+HELD_OUT = ["sub-04", "sub-08", "sub-10", "sub-12"]                # analyzed only after freezing
 MIN_BLOCKS_PER_STATE = 10                      # EXCLUSION: < 10 confirmed-sleep or quiet-wake blocks
 MAX_SPIKE_FRACTION = 0.5                       # EXCLUSION: > 50% of windows spike-flagged
 MIN_WINDOWS_PER_BLOCK = 5

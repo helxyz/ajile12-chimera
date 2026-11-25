@@ -1,0 +1,32 @@
+sub-01: 5 sleep / 10 quiet-wake blocks (sleep cutoff 0.343 from main run)
+  H1 time-shift null: chimera-like 0.108 real vs 0.000 surrogate, one-sided p = 0.000732
+  sleep - wake coherence: PLV +0.029 (p=0.04) | wPLI +0.049 (p=0.0193)
+  sleep - wake patch size beyond cutoff: PLV -2.14 | wPLI +1.00
+sub-02: 5 sleep / 12 quiet-wake blocks (sleep cutoff 0.693 from main run)
+  H1 time-shift null: chimera-like 0.088 real vs 0.000 surrogate, one-sided p = 0.00166
+  sleep - wake coherence: PLV -0.015 (p=0.16) | wPLI +0.041 (p=0.000323)
+  sleep - wake patch size beyond cutoff: PLV -1.40 | wPLI -2.78
+sub-03: 2 sleep / 9 quiet-wake blocks (sleep cutoff 0.646 from main run)
+  H1 time-shift null: chimera-like 0.140 real vs 0.000 surrogate, one-sided p = 0.00391
+  sleep - wake coherence: PLV -0.007 (p=0.727) | wPLI +0.017 (p=0.145)
+  sleep - wake patch size beyond cutoff: PLV +1.09 | wPLI -4.08
+sub-04: 7 sleep / 12 quiet-wake blocks (sleep cutoff 0.423 from main run)
+  H1 time-shift null: chimera-like 0.006 real vs 0.000 surrogate, one-sided p = 0.0512
+  sleep - wake coherence: PLV +0.027 (p=0.000754) | wPLI +0.007 (p=0.0283)
+  sleep - wake patch size beyond cutoff: PLV -1.33 | wPLI +1.11
+sub-05: 6 sleep / 9 quiet-wake blocks (sleep cutoff 0.736 from main run)
+  H1 time-shift null: chimera-like 0.047 real vs 0.000 surrogate, one-sided p = 0.00379
+  sleep - wake coherence: PLV -0.008 (p=0.955) | wPLI +0.014 (p=0.0004)
+  sleep - wake patch size beyond cutoff: PLV +0.81 | wPLI -0.92
+sub-08: 9 sleep / 15 quiet-wake blocks (sleep cutoff 0.563 from main run)
+  H1 time-shift null: chimera-like 0.006 real vs 0.000 surrogate, one-sided p = 0.0328
+  sleep - wake coherence: PLV +0.017 (p=0.00104) | wPLI +0.028 (p=0.00236)
+  sleep - wake patch size beyond cutoff: PLV -0.19 | wPLI +0.04
+sub-10: 10 sleep / 13 quiet-wake blocks (sleep cutoff 0.429 from main run)
+  H1 time-shift null: chimera-like 0.002 real vs 0.000 surrogate, one-sided p = 0.159
+  sleep - wake coherence: PLV +0.009 (p=0.0324) | wPLI +0.029 (p=0.000286)
+  sleep - wake patch size beyond cutoff: PLV -0.13 | wPLI -0.79
+sub-12: 8 sleep / 2 quiet-wake blocks (sleep cutoff 0.433 from main run)
+  H1 time-shift null: chimera-like 0.000 real vs 0.000 surrogate, one-sided p = 1
+  sleep - wake coherence: PLV -0.015 (p=0.711) | wPLI +0.000 (p=1)
+  sleep - wake patch size beyond cutoff: PLV -0.34 | wPLI -0.74
