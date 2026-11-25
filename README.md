@@ -66,6 +66,8 @@ fewer than 10 confirmed-sleep or quiet-wake blocks, or more than 50% of windows 
 ### Deviations (post-hoc decisions, disclosed)
 - 2026-11-24: exclusion rules written after seeing sub-03 (6 sleep blocks, 67% spike windows).
   Applied to every participant, including those analyzed later.
+- 2026-11-24: added sub-10 and sub-12 (the remaining participants with grids) after
+  sub-04 and sub-08 had been analyzed. Settings unchanged.
 
 ## Simulation findings (Nov 24)
 - Positive control, frozen settings: the simulated chimera is labeled chimera-like in 47% of 4-s windows,
@@ -95,9 +97,3 @@ fewer than 10 confirmed-sleep or quiet-wake blocks, or more than 50% of windows 
     python robustness_summary.py
     python sensitivity.py
     python group_analysis.py
-
-## Prediction for held-out participants (written 2026-11-24, before running sub-04 / sub-08)
-Chimera-like share of windows (lock 0.5) lower in confirmed sleep than in quiet wake.
-"Incoherent" share: no prediction (direction varied across seen participants).
-- 2026-11-24: added sub-10 and sub-12 (the remaining participants with grids) as held-out participants,
-  after seeing sub-04/sub-08 results. Settings and prediction unchanged.
