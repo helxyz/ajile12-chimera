@@ -5,7 +5,13 @@
 | `pipeline.py` | Phases (filter + Hilbert), local phase-locking maps, largest coherent cluster, window labels |
 | `simulate.py` | Sakaguchi–Kuramoto oscillators at electrode coordinates, turned into noisy ECoG-like signals |
 | `validate.py` | Positive control: simulated chimera / synchrony / incoherence through the pipeline, vs ground truth |
-| `make_figure.py` | Makes `positive_control.png` |
+| `make_figure.py` | Makes `positive_control.png` (frozen settings; label rates over all 15 windows) |
+| `config.py` | **Frozen settings and exclusion rules (fixed 2026-11-24).** Every script imports from here |
+| `stress_test.py` | Simulated chimera / synchrony / incoherence under in-band 1/f noise and volume conduction |
+| `robustness.py` | Real data: time-shift cluster null (H1) and wPLI check on a subsample of blocks |
+| `robustness_summary.py` | Summarises `robustness.py` across participants |
+| `sensitivity.py` | Relabels saved windows at lock levels 0.40–0.60 and repeats the sleep vs wake comparison |
+| `group_analysis.py` | Exclusion rules, per-participant effects, sign test and mixed model across participants |
 
 Run on your Mac (needs numpy, scipy, matplotlib):
 
@@ -40,3 +46,56 @@ sub-06, 07, 09, 11 have no grid.
 - Block-average coherence maps were nearly identical across sleep and quiet-wake blocks (r = 0.84–0.92):
   much of the spatial pattern is fixed (anatomy / electrode contact), not moment-to-moment dynamics.
   Planned control: z-score each electrode against its own day-long mean and test clustering on the residuals.
+
+
+## Train / test split and frozen settings (added Nov 24)
+Settings tuned on a participant cannot be tested on that participant, so participants have roles
+(`config.py`):
+- **Development: sub-01.** Settings that needed real data were tuned here (spike detector, separating
+  talking/eating, sleep hours). Reported separately, never in a group test.
+- **Seen test: sub-02, sub-03, sub-05.** Analyzed before the freeze; no setting was changed because of them,
+  except the exclusion rules (see Deviations).
+- **Held out: sub-04, sub-08.** Analyzed only after the freeze. The cleanest test.
+Settings from simulation or chance levels (band, window, neighbors, no CAR, lock level 0.5) used no
+patient data at all.
+
+### Exclusion rules (applied identically to everyone)
+A participant is excluded from the group test if, after sleep confirmation and spike removal, they have
+fewer than 10 confirmed-sleep or quiet-wake blocks, or more than 50% of windows are spike-flagged.
+
+### Deviations (post-hoc decisions, disclosed)
+- 2026-11-24: exclusion rules written after seeing sub-03 (6 sleep blocks, 67% spike windows).
+  Applied to every participant, including those analyzed later.
+
+## Simulation findings (Nov 24)
+- Positive control, frozen settings: the simulated chimera is labeled chimera-like in 47% of 4-s windows,
+  both from the true phases and from the noisy pipeline; synchrony and incoherence are labeled correctly in
+  100%. The label is conservative (misses about half of true-chimera windows) but the pipeline loses nothing
+  relative to ground truth.
+- Stress test (1/f noise inside the delta band, volume conduction): chimera detection holds down to
+  amplitude SNR 1, drops at 0.5, disappears at 0.25. Strong volume conduction (spread 1 electrode spacing)
+  smears a chimera into "synchrony". False chimera labels on negative controls stay at or below 3% in every
+  condition: noise and volume conduction make the pipeline miss chimeras, not invent them.
+- wPLI discounts zero-lag coupling, so it also misses near-zero-lag synchrony (the simulated chimera's
+  locked region is nearly zero-lag): used as a continuous check, not as a replacement label.
+  Chance level for local wPLI (independent 1/f signals): mean 0.33, 99th percentile 0.60 -> lock 0.6.
+- Time-shift surrogates only work if the rhythm is not perfectly periodic: a time-shifted perfect 2-Hz
+  sine is still locked (constant offset). Real delta activity wanders in frequency (real surrogates drop
+  to chance, ~0.27), and the self-test adds a shared frequency wander to mimic this.
+- Re-computed PLV chance for independent 1/f signals with 4 nearest neighbors: 99th percentile 0.40
+  (earlier estimate with edge-only neighbors: 0.49). The frozen lock level 0.5 is above both.
+
+## Run order (on the Mac, in ~/ajile12)
+    python make_figure.py                         # 15 s
+    python stress_test.py                         # ~2 min
+    caffeinate -i python analyze_participant.py sub-04 --skip 3 > sub04_log.txt 2>&1
+    caffeinate -i python analyze_participant.py sub-08 > sub08_log.txt 2>&1
+    python analyze_results.py sub-04; python analyze_results.py sub-08     # (and any not yet done)
+    caffeinate -i python robustness.py sub-02 > rob02_log.txt 2>&1        # repeat for 01, 03, 04, 05, 08
+    python robustness_summary.py
+    python sensitivity.py
+    python group_analysis.py
+
+## Prediction for held-out participants (written 2026-11-24, before running sub-04 / sub-08)
+Chimera-like share of windows (lock 0.5) lower in confirmed sleep than in quiet wake.
+"Incoherent" share: no prediction (direction varied across seen participants).

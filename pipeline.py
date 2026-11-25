@@ -14,6 +14,8 @@ from collections import deque
 import numpy as np
 from scipy.signal import butter, hilbert, sosfiltfilt
 
+import config
+
 
 # ---------------------------------------------------------------- neighbors
 def knn_neighbors(xyz, k=4, max_factor=2.0):
@@ -158,7 +160,8 @@ def chimera_window(cmap, neighbors, n_perm=500, q=95, seed=0):
                 p=float((1 + np.sum(null >= obs)) / (1 + n_perm)))
 
 
-def classify(s, sync_level=0.85, lock_level=0.5, min_spread=0.12):
+def classify(s, sync_level=config.SYNC_LEVEL, lock_level=config.LOCK_LEVEL,
+             min_spread=config.MIN_SPREAD, frac_range=config.FRAC_RANGE):
     """Label one window from chimera_window() output.
 
     synchrony    : high coherence everywhere (mean >= sync_level, little spread)
@@ -167,7 +170,7 @@ def classify(s, sync_level=0.85, lock_level=0.5, min_spread=0.12):
     chimera-like : a genuinely locked group (mean >= lock_level) coexists with less coherent
                    electrodes, AND the locked electrodes form a contiguous patch
     mixed        : coherence varies but the locked electrodes are scattered
-    Levels were calibrated on simulation (see validate.py); re-check them on real data.
+    Default levels are the frozen settings in config.py.
 
     Caveat: neighboring electrodes share PLV pairs, so coherence maps are a little spatially
     smooth by construction; the spatial-permutation null ignores this and is lenient. On real
@@ -177,6 +180,37 @@ def classify(s, sync_level=0.85, lock_level=0.5, min_spread=0.12):
         return "synchrony"
     if not s["high_mean"] >= lock_level:
         return "incoherent"
-    if s["spread"] >= min_spread and 0.1 <= s["frac_coherent"] <= 0.9 and s["cluster"] > s["cutoff"]:
+    if s["spread"] >= min_spread and frac_range[0] <= s["frac_coherent"] <= frac_range[1] and s["cluster"] > s["cutoff"]:
         return "chimera-like"
     return "mixed"
+
+
+# ---------------------------------------------------------------- robustness: wPLI
+def band_analytic(x, fs, band, order=4):
+    """Band-pass filtered analytic signal (complex), shape (time, channels)."""
+    sos = butter(order, band, btype="bandpass", fs=fs, output="sos")
+    return hilbert(sosfiltfilt(sos, x, axis=0), axis=0)
+
+
+def local_wpli(analytic, neighbors, fs, win_s, step_s=None):
+    """Local weighted phase-lag index maps (Vinck et al. 2011).
+
+    For each pair: wPLI = |mean_t Im(S_jk)| / mean_t |Im(S_jk)|, with S_jk = a_j * conj(a_k).
+    Zero-lag coupling (phase difference 0 or pi) has Im = 0 and contributes nothing, so
+    coherence created instantly by volume conduction is discounted. Cost: genuinely
+    zero-lag synchrony is discounted too, so wPLI is a conservative check.
+    """
+    step_s = step_s or win_s
+    win, step = int(win_s * fs), int(step_s * fs)
+    starts = np.arange(0, analytic.shape[0] - win + 1, step)
+    pairs = sorted({(min(j, k), max(j, k)) for j, nb in enumerate(neighbors) for k in nb})
+    pj, pk = np.array([p[0] for p in pairs]), np.array([p[1] for p in pairs])
+    out = np.full((len(starts), analytic.shape[1]), np.nan)
+    for w, s in enumerate(starts):
+        a = analytic[s:s + win]
+        im = np.imag(a[:, pj] * np.conj(a[:, pk]))           # (win, n_pairs)
+        wpli = np.abs(im.mean(0)) / (np.abs(im).mean(0) + 1e-20)
+        val = {p: v for p, v in zip(pairs, wpli)}
+        out[w] = [np.mean([val[(min(j, k), max(j, k))] for k in nb]) if len(nb) else np.nan
+                  for j, nb in enumerate(neighbors)]
+    return out, starts / fs

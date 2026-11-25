@@ -7,3 +7,9 @@ output.txt
 *_output.txt
 __pycache__/
 .DS_Store
+nwb-cache/
+*.nwb
+__pycache__/
+.DS_Store
+*_log.txt
+rob_*.txt

@@ -30,21 +30,12 @@ from pipeline import (band_phase, chimera_window, classify, knn_neighbors, local
                       time_shift_surrogate)
 
 DANDISET_ID = "000055"
-FS = 500.0
-BAND = (1.0, 4.0)      # delta
-WIN_S = 4.0            # coherence window
-LOCK_LEVEL = 0.5       # "locked": above the 99th percentile of local PLV for independent 1/f
-                       # signals in this band and window (0.49; see README). Per-block
-                       # time-shift chance levels are saved too, as a check.
-EDGE_S = 4.0           # trimmed from each block end (filter edge effects)
-# Quiet wake is the main comparison: talking/eating blocks carry movement and muscle artifacts
-# (in sub-01 they showed ~2x amplitude and inflated coherence), so they are kept separate.
-QUIET_WAKE = {"TV", "Computer/phone"}
-TALK_WAKE = {"Talk", "Talk, TV", "Eat, Talk", "Eat, TV"}
+from config import (BAND, EDGE_S, FS, K_NEIGHBORS, LOCK_LEVEL, QUIET_WAKE, SLEEP_HOURS,  # frozen
+                    SPIKE_K, SPIKE_MIN_CHANNELS, TALK_WAKE, WIN_S)
 
 
 # ------------------------------------------------------------ per-block analysis
-def spike_flags(x, fs, n_windows, win, start, k=8.0, min_channels=3):
+def spike_flags(x, fs, n_windows, win, start, k=SPIKE_K, min_channels=SPIKE_MIN_CHANNELS):
     """Crude interictal-spike detector.
 
     A sample counts as a spike if at least `min_channels` channels at once exceed k robust SDs
@@ -111,7 +102,7 @@ def pick_blocks(epochs, n, rng):
     ep["start_h"] = ep["start_time"] / 3600
     ep["dur"] = ep["stop_time"] - ep["start_time"]
     ep = ep[ep["dur"] >= 100]                                     # full ~2-min blocks only
-    sleep = ep[(ep["labels"] == "Sleep/rest") & (ep["start_h"] >= 3) & (ep["start_h"] < 12)]
+    sleep = ep[(ep["labels"] == "Sleep/rest") & (ep["start_h"] >= SLEEP_HOURS[0]) & (ep["start_h"] < SLEEP_HOURS[1])]
     quiet = ep[ep["labels"].isin(QUIET_WAKE)]
     talk = ep[ep["labels"].isin(TALK_WAKE)]
     take = lambda d: d.sample(min(n, len(d)), random_state=int(rng.integers(1e9))) if len(d) else d
@@ -125,6 +116,8 @@ def main():
     ap.add_argument("--session", type=int, default=None)
     ap.add_argument("--blocks", type=int, default=20, help="blocks per state per day (3 states)")
     ap.add_argument("--perm", type=int, default=200)
+    ap.add_argument("--skip", type=int, nargs="*", default=[],
+                    help="session numbers to leave out, e.g. --skip 3 (sub-04 ses-3: only 47 good contacts)")
     args = ap.parse_args()
 
     with DandiAPIClient() as client:
@@ -132,6 +125,7 @@ def main():
                        if a.path.startswith(args.subject + "/"))
     if args.session is not None:
         paths = [p for p in paths if f"_ses-{args.session}_" in p]
+    paths = [p for p in paths if int(p.split("_ses-")[1].split("_")[0]) not in args.skip]
 
     fs_cache = CachingFileSystem(fs=fsspec.filesystem("http"), cache_storage="nwb-cache")
     rng = np.random.default_rng(0)
@@ -147,7 +141,7 @@ def main():
             print(f"skip {path}: no usable grid"); io.close(); continue
         idx = grid.index.to_numpy()
         xyz = grid[["x", "y", "z"]].to_numpy()
-        nb = knn_neighbors(xyz, k=4)   # 4 nearest: no isolated electrodes on curved grids
+        nb = knn_neighbors(xyz, k=K_NEIGHBORS)   # 4 nearest: no isolated electrodes on curved grids
         all_maps.append(xyz); map_keys.append(f"ses{session}_xyz")
         ecog = nwb.acquisition["ElectricalSeries"]
         blocks = pick_blocks(nwb.intervals["epochs"].to_dataframe(), args.blocks, rng)
