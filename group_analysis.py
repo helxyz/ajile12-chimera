@@ -27,6 +27,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from config import (DEVELOPMENT, HELD_OUT, MAX_SPIKE_FRACTION, MIN_BLOCKS_PER_STATE)
+from sensitivity import FIG_COLOR, fig_color
 
 METRICS = {"chimera_like": "Chimera-like windows (share per block)",
            "dynamic_patch": "Dynamic patch beyond fixed pattern (share)",
@@ -120,20 +121,23 @@ def main():
             rng = np.random.default_rng(0)
             boots = [rng.choice(sv, len(sv)).mean() - rng.choice(wv, len(wv)).mean() for _ in range(2000)]
             lo, hi = np.percentile(boots, [2.5, 97.5])
-            c = ROLE_COLOR[r.role]
+            c = fig_color(s)
             ax.plot([lo, hi], [i, i], color=c, linewidth=2)
             ax.scatter([r[f"{m}_diff"]], [i], s=60, color=c if not r.excluded else "white",
                        edgecolors=c, linewidths=1.5, zorder=3)
         ax.axvline(0, color="#999999", linewidth=1)
+        if per.subject.iloc[0] in DEVELOPMENT:   # separate the development participant
+            ax.axhline(0.5, color="#bbbbbb", linewidth=0.8, linestyle=":")
         ax.set_yticks(range(len(per)), [f"{s}{' (excl.)' if e else ''}" for s, e in zip(per.subject, per.excluded)],
                       fontsize=8)
         ax.invert_yaxis()
         ax.set_title(METRICS[m], fontsize=9)
         ax.set_xlabel("Sleep − quiet wake (mean, 95% bootstrap CI)", fontsize=8)
         ax.spines[["top", "right"]].set_visible(False); ax.grid(axis="x", color="#e5e5e5"); ax.set_axisbelow(True)
-    for rname, c in ROLE_COLOR.items():
+    for rname, c in FIG_COLOR.items():
         axes[0].plot([], [], color=c, linewidth=2, label=rname)
-    axes[0].legend(frameon=False, fontsize=8, loc="lower left")
+    axes[0].scatter([], [], s=60, color="white", edgecolors="#888888", linewidths=1.5, label="excluded")
+    fig.legend(frameon=False, fontsize=9, loc="outside lower center", ncol=3)
     fig.suptitle("Sleep vs quiet wake, per participant (hollow = excluded by the a priori rules)", fontsize=11)
     plt.savefig("results/fig_group.png", dpi=150)
 

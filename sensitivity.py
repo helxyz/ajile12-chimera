@@ -26,6 +26,12 @@ from config import (DEVELOPMENT, HELD_OUT, LOCK_LEVEL, LOCK_LEVELS_SENSITIVITY,
 from pipeline import classify
 
 ROLE_COLOR = {"development": "#888888", "seen test": "#2a78d6", "held-out": "#eb6834"}
+# figures: one colour for every participant except the development (tuning) participant
+FIG_COLOR = {"development (sub-01, settings tuned)": "#888888", "test participants": "#1a6b45"}
+
+
+def fig_color(s):
+    return list(FIG_COLOR.values())[0] if s in DEVELOPMENT else list(FIG_COLOR.values())[1]
 
 
 def role(s):
@@ -67,31 +73,56 @@ def main(subjects):
     out.to_csv("results/sensitivity.csv", index=False)
     print(out.round(3).to_string(index=False))
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4), constrained_layout=True)
+    # excluded participants (from group_analysis.py) are left out of the figure, not the CSV
+    excl = set()
+    if os.path.exists("results/group_participants.csv"):
+        g = pd.read_csv("results/group_participants.csv").fillna({"excluded": ""})
+        excl = set(g.loc[g.excluded != "", "subject"])
+    shown = [s for s in subjects if s not in excl]
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), constrained_layout=True)
     titles = {"chimera_like": "Chimera-like windows", "incoherent": "Incoherent windows"}
     for ax, m in zip(axes, ["chimera_like", "incoherent"]):
-        for s in subjects:
-            d = out[(out.subject == s) & (out.metric == m)]
-            ax.plot(d.lock_level, d.diff_mean, marker="o", markersize=8, linewidth=2,
-                    color=ROLE_COLOR[role(s)], alpha=0.9)
+        dm = out[(out.metric == m) & out.subject.isin(shown)]
+        ends = []
+        for s in shown:
+            d = dm[dm.subject == s].sort_values("lock_level")
+            ax.plot(d.lock_level, d.diff_mean, marker="o", markersize=6, linewidth=2,
+                    color=fig_color(s), alpha=0.9)
             sig = d[d.p < 0.05]
-            ax.scatter(sig.lock_level, sig.diff_mean, s=110, facecolors="none",
-                       edgecolors="#333333", linewidths=1.2, zorder=3)
-            ax.annotate(s, (d.lock_level.iloc[-1], d.diff_mean.iloc[-1]), xytext=(6, 0),
-                        textcoords="offset points", fontsize=8, va="center", color="#333333")
+            ax.scatter(sig.lock_level, sig.diff_mean, s=95, facecolors="none",
+                       edgecolors="#333333", linewidths=1.1, zorder=3)
+            ends.append((d.diff_mean.iloc[-1], s))
+        # direct labels at the right end, spread apart so they never overlap
+        ends.sort()
+        span = dm.diff_mean.max() - dm.diff_mean.min()
+        gap = 0.075 * span
+        ys, last = [], -np.inf
+        for y, _ in ends:
+            last = max(y, last + gap)
+            ys.append(last)
+        shift = (ys[-1] - ends[-1][0]) / 2 if ys else 0          # centre the label stack
+        x_end = max(LOCK_LEVELS_SENSITIVITY)
+        for (y, s), y_lab in zip(ends, ys):
+            ax.annotate(s, (x_end, y), xytext=(x_end + 0.015, y_lab - shift), fontsize=8.5,
+                        va="center", color="#333333",
+                        arrowprops=dict(arrowstyle="-", color="#bbbbbb", linewidth=0.8))
         ax.axhline(0, color="#999999", linewidth=1)
         ax.axvline(LOCK_LEVEL, color="#999999", linestyle="--", linewidth=1)
-        ax.text(LOCK_LEVEL, ax.get_ylim()[1], " frozen", fontsize=8, color="#666666", va="top")
-        ax.set_xlabel("Lock level (\"locked\" cutoff)")
+        ax.text(LOCK_LEVEL + 0.003, ax.get_ylim()[1], "frozen", fontsize=8.5, color="#666666", va="top")
+        ax.set_xlabel('Lock level ("locked" cutoff)')
         ax.set_ylabel("Sleep − quiet wake\n(mean share per block)")
-        ax.set_title(titles[m], fontsize=10)
+        ax.set_title(titles[m], fontsize=11)
         ax.spines[["top", "right"]].set_visible(False); ax.grid(axis="y", color="#e5e5e5")
-        ax.set_xlim(min(LOCK_LEVELS_SENSITIVITY) - 0.02, max(LOCK_LEVELS_SENSITIVITY) + 0.06)
-    for r, c in ROLE_COLOR.items():
+        ax.set_axisbelow(True)
+        ax.set_xlim(min(LOCK_LEVELS_SENSITIVITY) - 0.02, max(LOCK_LEVELS_SENSITIVITY) + 0.075)
+        ax.set_xticks(LOCK_LEVELS_SENSITIVITY)   # no tick in the label margin
+    for r, c in FIG_COLOR.items():
         axes[0].plot([], [], color=c, linewidth=2, label=r)
-    axes[0].scatter([], [], s=110, facecolors="none", edgecolors="#333333", label="p < 0.05")
-    axes[0].legend(frameon=False, fontsize=8)
-    fig.suptitle("Sensitivity of the sleep vs quiet-wake difference to the lock level", fontsize=11)
+    axes[0].scatter([], [], s=95, facecolors="none", edgecolors="#333333", label="p < 0.05")
+    fig.legend(frameon=False, fontsize=9, loc="outside lower center", ncol=3)
+    note = f" (excluded: {', '.join(sorted(excl))})" if excl else ""
+    fig.suptitle("Sensitivity of the sleep vs quiet-wake difference to the lock level" + note, fontsize=11)
     plt.savefig("results/fig_sensitivity.png", dpi=150)
 
 
