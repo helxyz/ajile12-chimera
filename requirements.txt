@@ -1,0 +1,11 @@
+numpy
+scipy
+pandas
+matplotlib
+statsmodels
+h5py
+pynwb
+fsspec
+aiohttp
+requests
+dandi>=0.85.0

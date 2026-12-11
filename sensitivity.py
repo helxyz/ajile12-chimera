@@ -47,6 +47,17 @@ def clean(df):
     return df[df.state.isin(["sleep", "quiet_wake"])]
 
 
+def boot_diff_ci(a, b, n=2000, seed=0):
+    """95% bootstrap interval for mean(a) - mean(b), resampling blocks within each state."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    if len(a) < 2 or len(b) < 2:
+        return np.nan, np.nan
+    rng = np.random.default_rng(seed)
+    d = (a[rng.integers(0, len(a), (n, len(a)))].mean(1)
+         - b[rng.integers(0, len(b), (n, len(b)))].mean(1))
+    return tuple(np.percentile(d, [2.5, 97.5]))
+
+
 def analyze(subject):
     df = clean(pd.read_csv(f"results/{subject}_windows.csv"))
     df = df.assign(block=df.session.astype(str) + "_" + df.block_start_s.round().astype(int).astype(str))
@@ -59,10 +70,12 @@ def analyze(subject):
         b = b[b.n >= MIN_WINDOWS_PER_BLOCK]
         for m in ["chimera_like", "incoherent"]:
             s, w = b.loc[b.state == "sleep", m], b.loc[b.state == "quiet_wake", m]
+            lo, hi = boot_diff_ci(s, w)
             rows.append(dict(subject=subject, role=role(subject), lock_level=lock, metric=m,
                              sleep_median=s.median(), wake_median=w.median(),
                              sleep_mean=s.mean(), wake_mean=w.mean(),
-                             diff_mean=s.mean() - w.mean(), p=mannwhitneyu(s, w).pvalue,
+                             diff_mean=s.mean() - w.mean(), diff_ci_lo=lo, diff_ci_hi=hi,
+                             p=mannwhitneyu(s, w).pvalue,
                              n_sleep=len(s), n_wake=len(w)))
     return rows
 

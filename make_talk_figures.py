@@ -12,12 +12,13 @@ import glob
 import os
 
 import matplotlib
+import matplotlib.ticker
 import numpy as np
 import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from config import LOCK_LEVEL
+from config import DEVELOPMENT, LOCK_LEVEL
 from robustness_summary import per_block, sleep_cutoff
 from sensitivity import FIG_COLOR, fig_color
 
@@ -67,25 +68,40 @@ def load_robustness():
 
 def fig_h1(tables, excl):
     subs = list(tables)
-    fig, ax = plt.subplots(figsize=(8, 4), constrained_layout=True)
+    pvals = {}
+    if os.path.exists("results/robustness_summary.csv"):
+        rs = pd.read_csv("results/robustness_summary.csv")
+        pvals = dict(zip(rs.subject, rs.p_real_gt_surrogate))
+    fig, ax = plt.subplots(figsize=(9, 4.6), constrained_layout=True)
     for i, s in enumerate(subs):
         t = tables[s]
         real, surr = t[("chimera", "real_plv")].to_numpy(), t[("chimera", "surrogate_plv")].to_numpy()
         c, h = fig_color(s), s in excl
         lo, hi = boot_ci(real)
-        ax.plot([i, i], [lo, hi], color=c, linewidth=2)
+        ax.plot([i, i], [max(lo, 0), hi], color=c, linewidth=2)
         marker(ax, i, real.mean(), c, h)
         ax.scatter([i + 0.25], [surr.mean()], s=40, marker="x", color="#555555", zorder=3)
+        p = pvals.get(s, np.nan)
+        ptxt = "" if not np.isfinite(p) or real.mean() == 0 else (
+            "p < 0.001" if p < 0.001 else f"p = {p:.2g}")
+        ax.annotate(f"{real.mean():.1%}" + (f"\n{ptxt}" if ptxt else ""), (i, max(hi, real.mean())),
+                    xytext=(0, 6), textcoords="offset points", ha="center", va="bottom", fontsize=9,
+                    color="#333333")
+    # symlog: linear below 0.1%, logarithmic above, so 0.2% and 14% are both visible and 0 still exists
+    ax.set_yscale("symlog", linthresh=0.001, linscale=0.4)
+    ax.set_ylim(-0.0002, 0.6)
+    ax.set_yticks([0, 0.001, 0.01, 0.1], ["0", "0.1%", "1%", "10%"])
+    ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
     ax.set_xticks(range(len(subs)), [f"{s}\n(excl.)" if s in excl else s for s in subs])
-    ax.set_ylabel("Share of windows labeled\nchimera-like (mean, 95% CI)")
-    ax.set_ylim(bottom=-0.01)
+    ax.set_ylabel("Windows labeled chimera-like\n(mean, 95% CI; log scale)")
     ax.grid(axis="y", color="#e5e5e5"); ax.set_axisbelow(True)
     for r, c in FIG_COLOR.items():
         ax.scatter([], [], s=70, color=c, label=r)
     ax.scatter([], [], s=70, color="white", edgecolors="#888888", linewidths=1.8, label="excluded")
     ax.scatter([], [], s=40, marker="x", color="#555555", label="time-shift surrogate")
     fig.legend(frameon=False, fontsize=9, loc="outside lower center", ncol=5)
-    ax.set_title("H1: chimera-like patterns need real coordination between channels", fontsize=11)
+    ax.set_title("H1: chimera-like patterns need real coordination between channels\n"
+                 "(labels: real share, one-sided p vs surrogate)", fontsize=11)
     plt.savefig("results/talk_h1.png", dpi=200)
 
 
@@ -117,48 +133,50 @@ def fig_coupling(tables, excl):
 
 
 def fig_sensitivity(excl):
+    """One small panel per participant (shared y-axis): sleep - wake difference in chimera-like
+    share at each lock level, with 95% bootstrap intervals over blocks.
+    Filled marker = Mann-Whitney p < 0.05 (rank test); the interval is for the mean difference."""
     d = pd.read_csv("results/sensitivity.csv")
     d = d[(d.metric == "chimera_like") & ~d.subject.isin(excl)]
-    fig, ax = plt.subplots(figsize=(7.5, 4.2), constrained_layout=True)
-    ends = []
-    for s, g in d.groupby("subject"):
-        g = g.sort_values("lock_level")
+    if "diff_ci_lo" not in d:
+        raise SystemExit("results/sensitivity.csv has no intervals: rerun `python sensitivity.py` first")
+    subs = sorted(d.subject.unique(), key=lambda s: (s not in DEVELOPMENT, s))   # sub-01 first
+    ncol = 3
+    nrow = int(np.ceil(len(subs) / ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(10, 2.6 * nrow + 0.6), sharex=True, sharey=True,
+                             constrained_layout=True, squeeze=False)
+    levels = sorted(d.lock_level.unique())
+    for ax, s in zip(axes.flat, subs):
+        g = d[d.subject == s].sort_values("lock_level")
         c = fig_color(s)
-        ax.plot(g.lock_level, g.diff_mean, marker="o", markersize=7, linewidth=2, color=c)
-        sig = g[g.p < 0.05]
-        ax.scatter(sig.lock_level, sig.diff_mean, s=120, facecolors="none", edgecolors="#333333",
-                   linewidths=1.2, zorder=3)
-        ends.append([g.diff_mean.iloc[-1], s])
-    # direct labels, nudged apart so they don't overlap
-    ends.sort()
-    span = d.diff_mean.max() - d.diff_mean.min()
-    gap = 0.07 * span
-    labs = []
-    last = -np.inf
-    for y, s in ends:
-        last = max(y, last + gap)
-        labs.append(last)
-    shift = max(0, labs[-1] - d.diff_mean.max()) / 2 if labs else 0
-    last = -np.inf
-    for (y, s), y0 in zip(ends, labs):
-        y_lab = y0 - shift
-        ax.annotate(s, (d.lock_level.max(), y), xytext=(d.lock_level.max() + 0.012, y_lab),
-                    fontsize=9, va="center", color="#333333",
-                    arrowprops=dict(arrowstyle="-", color="#bbbbbb", linewidth=0.8))
-    ax.axhline(0, color="#999999", linewidth=1)
-    ax.axvline(LOCK_LEVEL, color="#999999", linestyle="--", linewidth=1)
-    ax.text(LOCK_LEVEL + 0.003, ax.get_ylim()[1], "frozen", fontsize=9, color="#666666", va="top")
-    ax.set_xlim(d.lock_level.min() - 0.02, d.lock_level.max() + 0.07)
-    ax.set_xticks(sorted(d.lock_level.unique()))
-    ax.set_xlabel('Lock level ("locked" cutoff)')
-    ax.set_ylabel("Chimera-like share, sleep − quiet wake")
-    ax.grid(axis="y", color="#e5e5e5"); ax.set_axisbelow(True)
-    for r, c in FIG_COLOR.items():
-        ax.plot([], [], color=c, linewidth=2, label=r)
-    ax.scatter([], [], s=120, facecolors="none", edgecolors="#333333", label="p < 0.05")
-    fig.legend(frameon=False, fontsize=9, loc="outside lower center", ncol=4)
-    ax.set_title("No participant changes direction across lock levels (excluded participants omitted)",
-                 fontsize=10)
+        ax.axhline(0, color="#999999", linewidth=1)
+        ax.axvline(LOCK_LEVEL, color="#bbbbbb", linestyle="--", linewidth=1)
+        ax.vlines(g.lock_level, g.diff_ci_lo, g.diff_ci_hi, color=c, linewidth=1.6, alpha=0.45)
+        ax.plot(g.lock_level, g.diff_mean, color=c, linewidth=2)
+        sig = (g.p < 0.05).to_numpy()
+        ax.scatter(g.lock_level[sig], g.diff_mean[sig], s=46, color=c, zorder=3)
+        ax.scatter(g.lock_level[~sig], g.diff_mean[~sig], s=46, color="white", edgecolors=c,
+                   linewidths=1.6, zorder=3)
+        ax.set_title(s + (" (development)" if s in DEVELOPMENT else ""), fontsize=10, color="#333333")
+        ax.grid(axis="y", color="#eeeeee"); ax.set_axisbelow(True)
+        ax.set_xticks(levels, [f"{v:.2f}" for v in levels], fontsize=8)
+        ax.tick_params(axis="y", labelsize=8)
+    for ax in axes.flat[len(subs):]:
+        ax.set_visible(False)
+    axes[0, 0].text(LOCK_LEVEL + 0.004, axes[0, 0].get_ylim()[1], "frozen", fontsize=8,
+                    color="#888888", va="top")
+    for ax in axes[-1]:
+        ax.set_xlabel('Lock level ("locked" cutoff)', fontsize=9)
+    fig.supylabel("Chimera-like share, sleep − quiet wake\n(mean, 95% CI over blocks)", fontsize=10)
+    g = "#1a6b45"
+    handles = [plt.Line2D([], [], marker="o", color=g, linestyle="", markersize=7, label="p < 0.05"),
+               plt.Line2D([], [], marker="o", color=g, markerfacecolor="white", linestyle="",
+                          markersize=7, label="p ≥ 0.05"),
+               plt.Line2D([], [], color=g, alpha=0.45, linewidth=1.6, label="95% CI"),
+               plt.Line2D([], [], color="#888888", linewidth=2, label="grey = development participant")]
+    fig.legend(handles=handles, frameon=False, fontsize=9, loc="outside lower center", ncol=4)
+    fig.suptitle("Each participant keeps the same direction at every lock level "
+                 "(excluded participants omitted)", fontsize=11)
     plt.savefig("results/talk_sensitivity.png", dpi=200)
 
 
