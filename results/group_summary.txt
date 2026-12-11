@@ -1,0 +1,23 @@
+Participants:
+  sub-01 (development): 39 sleep / 64 quiet-wake blocks, 19% spike windows
+  sub-02 (seen test): 34 sleep / 75 quiet-wake blocks, 29% spike windows
+  sub-03 (seen test): 6 sleep / 55 quiet-wake blocks, 69% spike windows  -> EXCLUDED (6 sleep blocks; 69% spike windows)
+  sub-04 (held-out): 46 sleep / 79 quiet-wake blocks, 1% spike windows
+  sub-05 (seen test): 40 sleep / 48 quiet-wake blocks, 14% spike windows
+  sub-08 (held-out): 43 sleep / 83 quiet-wake blocks, 2% spike windows
+  sub-10 (held-out): 74 sleep / 72 quiet-wake blocks, 0% spike windows
+  sub-12 (held-out): 36 sleep / 6 quiet-wake blocks, 80% spike windows  -> EXCLUDED (6 quiet-wake blocks; 81% spike windows)
+
+== all test participants: sub-02, sub-04, sub-05, sub-08, sub-10 ==
+  chimera_like    lower in sleep for 2/5 (sign test p = 1; smallest possible p with 5 = 0.0625) | mixed model sleep effect -0.003, p = 0.419 (ok)
+  dynamic_patch   lower in sleep for 1/5 (sign test p = 0.375; smallest possible p with 5 = 0.0625) | mixed model sleep effect +0.001, p = 0.842 (ok)
+  incoherent      lower in sleep for 3/5 (sign test p = 1; smallest possible p with 5 = 0.0625) | mixed model sleep effect -0.046, p = 8.1e-06 (ok)
+  mean_coherence  lower in sleep for 2/5 (sign test p = 1; smallest possible p with 5 = 0.0625) | mixed model sleep effect +0.010, p = 1.27e-13 (ok)
+
+== held-out only: sub-04, sub-08, sub-10 ==
+  chimera_like    lower in sleep for 0/3 (sign test p = 0.25; smallest possible p with 3 = 0.25) | mixed model sleep effect +0.008, p = 0.00012 (ok)
+  dynamic_patch   lower in sleep for 0/3 (sign test p = 0.25; smallest possible p with 3 = 0.25) | mixed model sleep effect +0.013, p = 0.0541 (ok)
+  incoherent      lower in sleep for 3/3 (sign test p = 0.25; smallest possible p with 3 = 0.25) | mixed model sleep effect -0.094, p = 8.62e-26 (ok)
+  mean_coherence  lower in sleep for 0/3 (sign test p = 0.25; smallest possible p with 3 = 0.25) | mixed model sleep effect +0.017, p = 3.94e-41 (ok)
+
+Notes: development participant sub-01 is not in any group test. Mixed-model p-values treat blocks as independent within a participant (approximately true; blocks are minutes apart).

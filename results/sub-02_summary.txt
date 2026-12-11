@@ -1,0 +1,9 @@
+sub-02: 44 sleep blocks dropped (delta ratio <= 0.69); 1594 of 5082 windows dropped for spikes
+blocks per state: {'talk_wake': 75, 'quiet_wake': 75, 'sleep': 34}
+
+mean_coherence  sleep median 0.439 | quiet wake median 0.450 | Mann-Whitney p = 0.00404
+chimera_like    sleep median 0.056 | quiet wake median 0.091 | Mann-Whitney p = 0.0271
+incoherent      sleep median 0.138 | quiet wake median 0.115 | Mann-Whitney p = 0.209
+dynamic_patch   sleep median 0.106 | quiet wake median 0.185 | Mann-Whitney p = 0.00234
+
+(dynamic_patch = share of windows whose residual map has a contiguous patch, p<0.05; about 0.05 expected by chance)
